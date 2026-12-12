@@ -43,20 +43,16 @@ To use this netrc file inside our development shell run:
 ## Overriding source fetching
 
 While `pkgs.fetchurl` can use a netrc file, it won't do so by default.
-We'll need to override our authenticated package's `src` attribute to use our provided file.
+We'll need to override our authenticated package's fetcher to pass a `netrcPhase`, which also turns on TLS verification.
 
 ``` nix
 let
   pyprojectOverrides = _final: prev: {
-    iniconfig = prev.iniconfig.overrideAttrs(old: {
-      src = old.src.overrideAttrs(_: {
-        # Make curl use our netrc file.
-        curlOpts = "--netrc-file /etc/nix/netrc";
-        # By default pkgs.fetchurl will fetch _without_ TLS verification for reproducibility.
-        # Since we are transferring credentials we want to verify certificates.
-        SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+    iniconfig = prev.iniconfig.override {
+      fetchurl = args: pkgs.fetchurl (args // {
+        netrcPhase = "cp /etc/nix/netrc netrc";
       });
-    });
+    };
   };
 in ...
 ```
